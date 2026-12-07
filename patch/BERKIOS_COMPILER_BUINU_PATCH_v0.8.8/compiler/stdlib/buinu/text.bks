@@ -1,7 +1,0 @@
-module "BUINU Text"
-
-fonction est_vide(valeur: Texte) -> Booleen
-  retourner longueur(valeur) == 0
-
-fonction longueur_texte(valeur: Texte) -> Entier
-  retourner longueur(valeur)
