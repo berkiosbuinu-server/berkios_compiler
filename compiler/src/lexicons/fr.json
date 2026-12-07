@@ -61,6 +61,25 @@
     "EDITION": [
       "édition"
     ],
+    "WINDOW": [
+      "fenêtre",
+      "fenetre"
+    ],
+    "WIDTH": [
+      "largeur"
+    ],
+    "HEIGHT": [
+      "hauteur"
+    ],
+    "RESIZABLE": [
+      "redimensionnable"
+    ],
+    "MAXIMIZED": [
+      "maximisée",
+      "maximisee",
+      "maximisé",
+      "maximise"
+    ],
     "TYPE_INTERFACE": [
       "interface"
     ],
@@ -258,6 +277,55 @@
     "A_WRITE_EXCEL": [
       "écrire excel"
     ],
+    "M_INFO": [
+      "information",
+      "info"
+    ],
+    "M_SUCCESS": [
+      "succès",
+      "succes",
+      "réussite"
+    ],
+    "M_WARNING": [
+      "avertissement",
+      "attention"
+    ],
+    "M_ERROR": [
+      "erreur"
+    ],
+    "M_CONFIRM": [
+      "confirmation",
+      "confirmer"
+    ],
+    "M_ASK": [
+      "saisie",
+      "demande"
+    ],
+    "M_MODAL": [
+      "modal",
+      "fenêtre",
+      "dialogue"
+    ],
+    "M_BANNER": [
+      "bandeau",
+      "notification"
+    ],
+    "B_BUTTONS": [
+      "boutons",
+      "bouton"
+    ],
+    "B_DANGER": [
+      "danger"
+    ],
+    "B_YES": [
+      "oui"
+    ],
+    "B_NO": [
+      "non"
+    ],
+    "M_INTO": [
+      "dans"
+    ],
     "IN": [
       "dans"
     ],
@@ -327,10 +395,56 @@
       "est supérieur ou égal à"
     ],
     "V_TRUE": [
-      "vrai"
+      "vrai",
+      "oui"
     ],
     "V_FALSE": [
-      "faux"
+      "faux",
+      "non"
+    ],
+    "A_NATIVE_CREATE": [
+      "créer une fenêtre native",
+      "creer une fenetre native"
+    ],
+    "A_NATIVE_CLOSE": [
+      "fermer la fenêtre native",
+      "fermer la fenetre native"
+    ],
+    "A_NATIVE_RESIZE": [
+      "redimensionner la fenêtre native",
+      "redimensionner la fenetre native"
+    ],
+    "A_NATIVE_MOVE": [
+      "déplacer la fenêtre native",
+      "deplacer la fenetre native"
+    ],
+    "MIN_WIDTH": [
+      "largeur minimale"
+    ],
+    "MIN_HEIGHT": [
+      "hauteur minimale"
+    ],
+    "MAX_WIDTH": [
+      "largeur maximale"
+    ],
+    "MAX_HEIGHT": [
+      "hauteur maximale"
+    ],
+    "FRAMELESS": [
+      "sans bordure"
+    ],
+    "FULLSCREEN": [
+      "plein écran",
+      "plein ecran"
+    ],
+    "POSITION_X": [
+      "position x"
+    ],
+    "POSITION_Y": [
+      "position y"
+    ],
+    "FIXED_SIZE": [
+      "taille fixe"
     ]
   },
   "messages": {
@@ -366,6 +480,11 @@
     "E_EXCEL_ONLY": "Cette action n’existe que dans une application de type excel.",
     "E_EXCEL_CELL": "Ce bouton doit être lié à une cellule (ligne « cellule B2 ») pour lire ou écrire dans Excel.",
     "E_ONE_ACTION": "Un seul événement avec une seule action par bouton dans cette version.",
+    "E_MESSAGE_TWICE": "« {word} » : le type et l'affichage d'un message ne s'indiquent qu'une fois.",
+    "E_MESSAGE_BANNER": "Une confirmation ou une saisie s'affiche toujours dans une fenêtre : retirez « {word} ».",
+    "E_MESSAGE_BRANCH": "Les lignes « oui » / « non » ne s'utilisent qu'avec un message de confirmation ou de saisie.",
+    "E_MESSAGE_INTO": "« {word} » ne s'utilise qu'avec un message de saisie.",
+    "E_MESSAGE_NESTED": "Après « oui » / « non », un message de confirmation ou de saisie est interdit.",
     "E_EDITION": "Édition {edition} : {reason}",
     "E_PROP_TWICE": "La propriété « {word} » est déjà définie pour cet élément.",
     "W_OUTSIDE": "Le composant « {name} » dépasse de l’interface « {iface} » ({w}×{h}).",

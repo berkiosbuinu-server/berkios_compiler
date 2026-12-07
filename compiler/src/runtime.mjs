@@ -89,6 +89,7 @@ export function runCli(ir, argv, io = DEFAULT_IO) {
   const execBlock = (stmts, scope) => {
     for (const st of stmts) {
       tick();
+      if (io.onStep) io.onStep(st, scope);
       switch (st.k) {
         case "print": io.out(show(evalExpr(st.e, scope))); break;
         case "error": io.err(show(evalExpr(st.e, scope))); break;
@@ -104,7 +105,7 @@ export function runCli(ir, argv, io = DEFAULT_IO) {
         case "repeat": {
           const n = toNum(evalExpr(st.n, scope));
           if (!Number.isInteger(n)) throw new RunError("R_NOT_NUMBER", { value: show(n) });
-          for (let i = 0; i < n; i++) { tick(); execBlock(st.body, { vars: new Map(), parent: scope }); }
+          for (let i = 0; i < n; i++) { tick(); if (io.onStep) io.onStep(st, scope); execBlock(st.body, { vars: new Map(), parent: scope }); }
           break;
         }
       }

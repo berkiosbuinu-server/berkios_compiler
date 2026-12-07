@@ -1,0 +1,9 @@
+module "Démonstration BUINU"
+importer "buinu/math" comme Math
+importer "buinu/collections" comme Collections
+
+fonction principale() -> Entier
+  afficher Math.absolu(-12)
+  afficher Math.borner(150, 0, 100)
+  afficher Collections.moyenne([10, 20, 30])
+  retourner 0

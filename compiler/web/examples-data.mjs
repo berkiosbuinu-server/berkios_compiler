@@ -19,6 +19,24 @@ export const EXAMPLES = [
     "source": "language english\n\napplication \"Gestion de stock\"\n  version 1.0\n  author \"BERKIOS\"\n  description \"Suivi simple des produits\"\n  type interface\n  platforms windows, macos, linux, android\n  edition pro\n\nmodel Produit\n  sku : text, unique, required\n  nom : text, required\n  quantité : whole number, minimum 0\n  prix : amount\n\ninterface Accueil\n  title \"Produits en stock\"\n  size 1280 by 720\n  background #f8fafc\n\n  panel en-tête\n    layout row\n    label titre \"Produits en stock\"\n      text size 26\n      bold\n    button ajouter \"Ajouter un produit\"\n      when clicked : open Formulaire produit\n  table liste\n    source : Produit\n    columns : sku, nom, quantité, prix\n\ninterface Formulaire produit\n  display modal\n  title \"Nouveau produit\"\n\n  field sku \"Référence\"\n    required\n  field nom \"Nom du produit\"\n    required\n  field quantité \"Quantité\"\n    minimum 0\n    format number\n  button enregistrer \"Enregistrer\"\n    when clicked : submit form\n  button annuler \"Annuler\"\n    when clicked : close\n"
   },
   {
+    "id": "messages-fr",
+    "kind": "bk",
+    "title": {
+      "fr": "Messages typés et fenêtres (français)",
+      "en": "Typed messages and dialogs (French)"
+    },
+    "source": "langue français\n\napplication \"Messages typés\"\n  version 1.0\n  description \"Bandeaux, fenêtres, confirmation Oui / Non et saisie\"\n  type interface\n\ninterface Accueil\n  titre \"Messages typés\"\n  taille 720 sur 560\n  fond #f8fafc\n\n  étiquette titre \"Messages typés\"\n    taille du texte 24\n    gras\n\n  champ nom \"Votre nom\"\n\n  bouton bienvenue \"Bienvenue\"\n    quand on clique : afficher le message modal \"Bienvenue dans BERKIOS !\" titre \"Bienvenue\"\n\n  bouton merci \"Dire merci\"\n    quand on clique : afficher le message succès \"Merci, c'est enregistré\"\n\n  bouton alerte \"Avertir\"\n    quand on clique : afficher le message avertissement modal \"Stock bas : 2 produits\" titre \"Magasin\" bouton \"Compris\"\n\n  bouton panne \"Signaler une erreur\"\n    quand on clique : afficher le message erreur \"Le paiement a été refusé\"\n\n  bouton supprimer \"Supprimer\"\n    quand on clique : afficher le message confirmation \"Supprimer ce client ?\" titre \"Suppression\" boutons \"Supprimer\" \"Garder\" danger\n      oui : afficher le message succès \"Client supprimé\"\n      non : afficher le message \"Suppression annulée\"\n\n  bouton demander \"Saisir mon nom\"\n    quand on clique : afficher le message saisie \"Quel est votre nom ?\" dans nom\n"
+  },
+  {
+    "id": "messages-en",
+    "kind": "bk",
+    "title": {
+      "fr": "Messages typés et fenêtres (anglais)",
+      "en": "Typed messages and dialogs (English)"
+    },
+    "source": "language english\n\napplication \"Messages typés\"\n  version 1.0\n  description \"Bandeaux, fenêtres, confirmation Oui / Non et saisie\"\n  type interface\n  edition pro\n\ninterface Accueil\n  title \"Messages typés\"\n  size 720 by 560\n  background #f8fafc\n\n  label titre \"Messages typés\"\n    text size 24\n    bold\n  field nom \"Votre nom\"\n  button bienvenue \"Bienvenue\"\n    when clicked : show message modal \"Bienvenue dans BERKIOS !\" title \"Bienvenue\"\n  button merci \"Dire merci\"\n    when clicked : show message success \"Merci, c'est enregistré\"\n  button alerte \"Avertir\"\n    when clicked : show message warning modal \"Stock bas : 2 produits\" title \"Magasin\" buttons \"Compris\"\n  button panne \"Signaler une erreur\"\n    when clicked : show message error \"Le paiement a été refusé\"\n  button supprimer \"Supprimer\"\n    when clicked : show message confirmation \"Supprimer ce client ?\" title \"Suppression\" buttons \"Supprimer\" \"Garder\" danger\n      yes : show message success \"Client supprimé\"\n      no : show message \"Suppression annulée\"\n  button demander \"Saisir mon nom\"\n    when clicked : show message input \"Quel est votre nom ?\" into nom\n"
+  },
+  {
     "id": "outils-fr",
     "kind": "bk",
     "title": {

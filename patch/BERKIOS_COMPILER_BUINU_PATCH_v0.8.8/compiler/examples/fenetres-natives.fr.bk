@@ -1,0 +1,39 @@
+langue français
+
+application "Fenêtres natives"
+  type interface
+  version 1.0
+  description "Démonstration des fenêtres natives Rust"
+  fenêtre
+    titre "Fenêtres natives v1.0.0"
+    largeur 900
+    hauteur 650
+    redimensionnable oui
+    maximisée non
+    largeur minimale 600
+    hauteur minimale 400
+    largeur maximale 1600
+    hauteur maximale 1200
+    sans bordure non
+    plein écran non
+    position x 100
+    position y 80
+
+interface Accueil
+  titre "Gestion des fenêtres natives"
+  taille 720 sur 520
+
+  étiquette explication "Utilisez les boutons pour tester les fenêtres natives Rust."
+    taille du texte 16
+
+  bouton outils "Ouvrir Outils"
+    quand on clique : créer une fenêtre native "Outils" 900 sur 650
+
+  bouton redimensionner "Redimensionner cette fenêtre"
+    quand on clique : redimensionner la fenêtre native 800 sur 600
+
+  bouton déplacer "Déplacer cette fenêtre"
+    quand on clique : déplacer la fenêtre native 120 sur 80
+
+  bouton fermer "Fermer cette fenêtre"
+    quand on clique : fermer la fenêtre native

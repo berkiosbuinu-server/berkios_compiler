@@ -4,6 +4,8 @@
 |---|---|---|
 | `stock.fr.bk` | français | modèle de données, deux interfaces (page + modale), tableau lié au modèle, actions |
 | `stock.en.bk` | english | **le même programme** que `stock.fr.bk` (généré par `berkios traduire`) : les deux donnent exactement le même projet JSON |
+| `messages.fr.bk` | français | **messages typés** : `afficher le message` + information / succès / avertissement / erreur, `modal`, `confirmation` avec lignes `oui :` / `non :`, `saisie` |
+| `messages.en.bk` | english | le même programme (`berkios translate`) : `show message confirmation …` avec `yes :` / `no :` |
 | `ventes-excel.fr.bk` | français | application de type `excel` : composants liés à des cellules, lecture/écriture Excel |
 | `sales-excel.en.bk` | english | idem, écrit nativement en anglais |
 

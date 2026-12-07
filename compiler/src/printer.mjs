@@ -13,11 +13,25 @@ import { getLexicon } from "./lexicon.mjs";
 const q = (s) => `"${String(s).replace(/\\/g, "\\\\").replace(/"/g, '\\"').replace(/\n/g, "\\n")}"`;
 const KIND_ID = { button: "W_BUTTON", label: "W_LABEL", input: "W_INPUT", checkbox: "W_CHECKBOX", table: "W_TABLE", panel: "W_PANEL" };
 
+const MESSAGE_KIND_ID = { info: "M_INFO", success: "M_SUCCESS", warning: "M_WARNING", error: "M_ERROR", confirm: "M_CONFIRM", ask: "M_ASK" };
+/** Mots d'un message typé : « afficher le message confirmation modal "…" titre "…" boutons "…" danger » (+ lignes oui / non à la suite). */
+function printMessage(a, lex, w) {
+  const head = [w];
+  if (a.messageKind) head.push(lex.word(a.messageKind));
+  if (a.messageDisplay) head.push(lex.word(a.messageDisplay === "modal" ? "M_MODAL" : "M_BANNER"));
+  head.push(q(a.message));
+  if (a.title !== undefined) head.push(`${lex.word("TITLE")} ${q(a.title)}`);
+  if (a.okLabel !== undefined) head.push(`${lex.word("B_BUTTONS")} ${q(a.okLabel)}${a.cancelLabel !== undefined ? ` ${q(a.cancelLabel)}` : ""}`);
+  if (a.danger) head.push(lex.word("B_DANGER"));
+  if (a.responseTarget) head.push(`${lex.word("M_INTO")} ${a.responseTarget}`);
+  return head.join(" ");
+}
+
 function printAction(a, lex) {
   const w = lex.word(a.type);
   switch (a.type) {
     case "A_OPEN": case "A_SHOW": case "A_HIDE": case "A_TOGGLE": return `${w} ${a.target}`;
-    case "A_MESSAGE": return `${w} ${q(a.message)}`;
+    case "A_MESSAGE": return printMessage(a, lex, w);
     case "A_REQUEST": return `${w} ${a.method} ${q(a.url)}${a.responseTarget ? ` ${lex.word("IN")} ${a.responseTarget}` : ""}`;
     default: return w;
   }
@@ -43,7 +57,11 @@ function printWidget(w, lex, depth) {
   if (w.columns) add(`${lex.word("COLUMNS")} : ${w.columns.join(", ")}`);
   if (w.cell) add(`${lex.word("CELL")} ${w.cell}`);
   if (w.sheet) add(`${lex.word("SHEET")} ${q(w.sheet)}`);
-  if (w.onClick) add(`${lex.word("ON_CLICK")} : ${printAction(w.onClick, lex)}`);
+  if (w.onClick) {
+    add(`${lex.word("ON_CLICK")} : ${printAction(w.onClick, lex)}`);
+    if (w.onClick.onYes) lines.push(`${sub}  ${lex.word("B_YES")} : ${printAction(w.onClick.onYes, lex)}`);
+    if (w.onClick.onNo) lines.push(`${sub}  ${lex.word("B_NO")} : ${printAction(w.onClick.onNo, lex)}`);
+  }
   for (const c of w.children ?? []) lines.push(printWidget(c, lex, depth + 1));
   return lines.join("\n");
 }

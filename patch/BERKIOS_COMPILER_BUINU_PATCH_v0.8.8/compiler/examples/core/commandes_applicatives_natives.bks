@@ -1,0 +1,12 @@
+module "Exemple — commandes applicatives natives"
+
+fn main() -> Int
+  let nom = texte_capitaliser("berkios graphic")
+  let montant = nombre_pourcentage(250, 16)
+  let produits = [{ "nom": "Cahier", "prix": 1200, "stock": 8 }, { "nom": "Stylo", "prix": 500, "stock": 0 }, { "nom": "Sac", "prix": 8500, "stock": 3 }]
+  let disponibles = donnees_filtrer(produits, "stock", 0)
+  print nom
+  print montant
+  print longueur(disponibles)
+  print commande("application-version")
+  return 0

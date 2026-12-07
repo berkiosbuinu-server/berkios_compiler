@@ -1,0 +1,25 @@
+module "BUINU Math"
+
+fonction absolu(valeur: Decimal) -> Decimal
+  si valeur < 0
+    retourner -valeur
+  retourner valeur
+
+fonction carre(valeur: Decimal) -> Decimal
+  retourner valeur * valeur
+
+fonction cube(valeur: Decimal) -> Decimal
+  retourner valeur * valeur * valeur
+
+fonction borner(valeur: Decimal, minimum: Decimal, maximum: Decimal) -> Decimal
+  si valeur < minimum
+    retourner minimum
+  si valeur > maximum
+    retourner maximum
+  retourner valeur
+
+fonction est_pair(valeur: Entier) -> Booleen
+  retourner valeur % 2 == 0
+
+fonction est_impair(valeur: Entier) -> Booleen
+  retourner valeur % 2 != 0

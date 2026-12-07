@@ -1,0 +1,31 @@
+language english
+
+application "Messages typés"
+  version 1.0
+  description "Bandeaux, fenêtres, confirmation Oui / Non et saisie"
+  type interface
+  edition pro
+
+interface Accueil
+  title "Messages typés"
+  size 720 by 560
+  background #f8fafc
+
+  label titre "Messages typés"
+    text size 24
+    bold
+  field nom "Votre nom"
+  button bienvenue "Bienvenue"
+    when clicked : show message modal "Bienvenue dans BERKIOS !" title "Bienvenue"
+  button merci "Dire merci"
+    when clicked : show message success "Merci, c'est enregistré"
+  button alerte "Avertir"
+    when clicked : show message warning modal "Stock bas : 2 produits" title "Magasin" buttons "Compris"
+  button panne "Signaler une erreur"
+    when clicked : show message error "Le paiement a été refusé"
+  button supprimer "Supprimer"
+    when clicked : show message confirmation "Supprimer ce client ?" title "Suppression" buttons "Supprimer" "Garder" danger
+      yes : show message success "Client supprimé"
+      no : show message "Suppression annulée"
+  button demander "Saisir mon nom"
+    when clicked : show message input "Quel est votre nom ?" into nom

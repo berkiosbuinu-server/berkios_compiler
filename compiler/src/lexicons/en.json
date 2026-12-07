@@ -245,6 +245,51 @@
     "A_WRITE_EXCEL": [
       "write excel"
     ],
+    "M_INFO": [
+      "info",
+      "information"
+    ],
+    "M_SUCCESS": [
+      "success"
+    ],
+    "M_WARNING": [
+      "warning"
+    ],
+    "M_ERROR": [
+      "error"
+    ],
+    "M_CONFIRM": [
+      "confirmation",
+      "confirm"
+    ],
+    "M_ASK": [
+      "input",
+      "prompt"
+    ],
+    "M_MODAL": [
+      "modal",
+      "dialog"
+    ],
+    "M_BANNER": [
+      "banner",
+      "toast"
+    ],
+    "B_BUTTONS": [
+      "buttons",
+      "button"
+    ],
+    "B_DANGER": [
+      "danger"
+    ],
+    "B_YES": [
+      "yes"
+    ],
+    "B_NO": [
+      "no"
+    ],
+    "M_INTO": [
+      "into"
+    ],
     "IN": [
       "into"
     ],
@@ -318,6 +363,61 @@
     ],
     "V_FALSE": [
       "false"
+    ],
+    "A_NATIVE_CREATE": [
+      "create native window"
+    ],
+    "A_NATIVE_CLOSE": [
+      "close native window"
+    ],
+    "A_NATIVE_RESIZE": [
+      "resize native window"
+    ],
+    "A_NATIVE_MOVE": [
+      "move native window"
+    ],
+    "WINDOW": [
+      "window"
+    ],
+    "WIDTH": [
+      "width"
+    ],
+    "HEIGHT": [
+      "height"
+    ],
+    "RESIZABLE": [
+      "resizable"
+    ],
+    "MAXIMIZED": [
+      "maximized"
+    ],
+    "MIN_WIDTH": [
+      "minimum width"
+    ],
+    "MIN_HEIGHT": [
+      "minimum height"
+    ],
+    "MAX_WIDTH": [
+      "maximum width"
+    ],
+    "MAX_HEIGHT": [
+      "maximum height"
+    ],
+    "FRAMELESS": [
+      "frameless"
+    ],
+    "FULLSCREEN": [
+      "fullscreen",
+      "full screen"
+    ],
+    "POSITION_X": [
+      "position x"
+    ],
+    "POSITION_Y": [
+      "position y"
+    ],
+    "FIXED_SIZE": [
+      "fixed size"
     ]
   },
   "messages": {
@@ -353,6 +453,11 @@
     "E_EXCEL_ONLY": "This action only exists in an application of type excel.",
     "E_EXCEL_CELL": "This button must be linked to a cell (line « cell B2 ») to read or write Excel.",
     "E_ONE_ACTION": "Only one event with a single action per button in this version.",
+    "E_MESSAGE_TWICE": "« {word} »: a message's type and display are given only once.",
+    "E_MESSAGE_BANNER": "A confirmation or input always opens in a window: remove « {word} ».",
+    "E_MESSAGE_BRANCH": "The « yes » / « no » lines are only used with a confirmation or input message.",
+    "E_MESSAGE_INTO": "« {word} » is only used with an input message.",
+    "E_MESSAGE_NESTED": "After « yes » / « no », a confirmation or input message is not allowed.",
     "E_EDITION": "{edition} edition: {reason}",
     "E_PROP_TWICE": "The property « {word} » is already set for this element.",
     "W_OUTSIDE": "Component « {name} » extends beyond interface « {iface} » ({w}×{h}).",

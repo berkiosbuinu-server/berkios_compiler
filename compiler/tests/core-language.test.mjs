@@ -260,3 +260,62 @@ test("BERKIOS Core refuse les cycles et les redéfinitions incompatibles", () =>
   const override = `module "Bad"\nclass Base\n  fn valeur(x: Int) -> Int\n    retourner x\nclass Enfant extends Base\n  fn valeur(x: Text) -> Int\n    retourner 0\nfn main() -> Int\n  retourner 0\n`;
   assert.throws(() => checkCore(parseCore(override)), { code: "E_CORE_OVERRIDE" });
 });
+
+test('BERKIOS Core expose des fonctions système portables depuis le langage', async () => {
+  const { parseCore, runCore } = await import('../src/core-language.mjs');
+  const { getSystemInfo } = await import('../src/system-info-node.mjs');
+  const output = [];
+  const source = `module "Systeme"\nfn main() -> Int\n  soit nom = systeme.nom()\n  soit architecture = systeme.architecture()\n  soit memoire = systeme.memoire()\n  afficher nom\n  afficher architecture\n  afficher memoire.total > 0\n  retourner 0\n`;
+  assert.equal(runCore(parseCore(source), { out: value => output.push(value), systemInfo: getSystemInfo }), 0);
+  assert.equal(output.length, 3);
+  assert.ok(typeof output[0] === 'string' && output[0].length > 0);
+  assert.ok(typeof output[1] === 'string' && output[1].length > 0);
+  assert.equal(output[2], 'true');
+});
+
+test('BERKIOS Core refuse les appels inconnus dans l’espace de noms système', async () => {
+  const { parseCore, runCore } = await import('../src/core-language.mjs');
+  const { getSystemInfo } = await import('../src/system-info-node.mjs');
+  const source = `module "Systeme"\nfn main() -> Int\n  afficher systeme.commandeDangereuse()\n  retourner 0\n`;
+  assert.throws(() => runCore(parseCore(source), { out: () => {}, systemInfo: getSystemInfo }), /Unknown system information method/);
+});
+
+test("BERKIOS Core résout et exécute les fonctions importées via un alias de module", () => {
+  const files = {
+    "maths.bks": `module "Maths"\nfonction doubler(nombre: Entier) -> Entier\n  retourner nombre * 2\nfonction ajouter(a: Entier, b: Entier) -> Entier\n  retourner a + b\n`,
+  };
+  const source = `module "Application"\nimporter "maths.bks" comme Maths\nfonction principale() -> Entier\n  soit resultat = Maths.doubler(Maths.ajouter(10, 11))\n  afficher resultat\n  retourner resultat\n`;
+  const program = parseCore(source, {
+    language: "fr", filename: "/projet/main.bks",
+    resolveImport: (specifier) => files[specifier] ? { filename: "/projet/" + specifier, source: files[specifier] } : null,
+  });
+  assert.equal(program.importBindings.Maths.module, "Maths");
+  assert.equal(checkCore(program).ok, true);
+  const output = [];
+  assert.equal(runCore(program, { out: value => output.push(value) }), 42);
+  assert.deepEqual(output, ["42"]);
+});
+
+
+test("BERKIOS Core ne fusionne qu'une seule fois un module importé sous plusieurs alias", () => {
+  const files = {
+    "maths.bks": `module "Maths"\nfn doubler(n: Int) -> Int\n  return n * 2\n`,
+  };
+  const source = `module "Application"\nimport "maths.bks" as Maths\nimport "maths.bks" as Calculs\nfn main() -> Int\n  return Maths.doubler(10) + Calculs.doubler(11)\n`;
+  const program = parseCore(source, {
+    filename: "/projet/main.bks",
+    resolveImport: (specifier) => files[specifier] ? { filename: "/projet/" + specifier, source: files[specifier] } : null,
+  });
+  assert.equal(program.functions.filter(fn => fn.name === "doubler").length, 1);
+  assert.equal(program.importBindings.Maths.module, "Maths");
+  assert.equal(program.importBindings.Calculs.module, "Maths");
+  assert.equal(runCore(program, { out: () => {} }), 42);
+});
+
+test("BERKIOS Core refuse un symbole absent du module importé", () => {
+  const source = `module "Application"\nimport "maths.bks" as Maths\nfn main() -> Int\n  return Maths.introuvable(1)\n`;
+  assert.throws(() => checkCore(parseCore(source, {
+    filename: "/projet/main.bks",
+    resolveImport: () => ({ filename: "/projet/maths.bks", source: `module "Maths"\nfn doubler(n: Int) -> Int\n  return n * 2\n` }),
+  })), { code: "E_CORE_MODULE_SYMBOL" });
+});

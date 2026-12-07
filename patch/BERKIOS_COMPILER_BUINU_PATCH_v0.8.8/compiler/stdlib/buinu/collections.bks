@@ -1,0 +1,15 @@
+module "BUINU Collections"
+
+fonction total(valeurs: Liste<Decimal>) -> Decimal
+  retourner somme(valeurs)
+
+fonction minimum(valeurs: Liste<Decimal>) -> Decimal
+  retourner min(valeurs)
+
+fonction maximum(valeurs: Liste<Decimal>) -> Decimal
+  retourner max(valeurs)
+
+fonction moyenne(valeurs: Liste<Decimal>) -> Decimal
+  si longueur(valeurs) == 0
+    retourner 0
+  retourner somme(valeurs) / longueur(valeurs)

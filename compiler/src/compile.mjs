@@ -1,3 +1,4 @@
+import { compileProcedural } from "./procedural.mjs";
 import { Diag, closest } from "./diagnostics.mjs";
 import { parse, WIDGET_KINDS } from "./parser.mjs";
 import { getLexicon, norm } from "./lexicon.mjs";
@@ -221,12 +222,25 @@ function emit(ast, info, lex, options, diags) {
     const { list } = flow(iface.items, MARGIN, MARGIN, canvas.width - 2 * MARGIN, "column", ctx);
     const byKey = new Map();
     for (const it of walk(iface.items)) if (it.name) byKey.set(info.key(it.name), ctx.widgetIds.get(it));
-    for (const { widget, action: a } of ctx.pending) {
+    const MESSAGE_KIND = { M_INFO: "info", M_SUCCESS: "success", M_WARNING: "warning", M_ERROR: "error", M_CONFIRM: "confirm", M_ASK: "ask" };
+    /** Action .bk → action du projet (récursif : les branches « oui » / « non » d'un message sont des actions). */
+    const toAction = (a) => {
       const act = {};
       switch (a.type) {
         case "A_OPEN": act.type = "open-interface"; act.targetInterfaceId = ifaceIds.get(info.key(a.target)); break;
         case "A_CLOSE": act.type = "close-interface"; break;
-        case "A_MESSAGE": act.type = "message"; act.message = a.message; break;
+        case "A_MESSAGE":
+          act.type = "message"; act.message = a.message;
+          if (a.messageKind) act.messageKind = MESSAGE_KIND[a.messageKind];
+          if (a.messageDisplay) act.messageDisplay = a.messageDisplay;
+          if (a.title !== undefined) act.messageTitle = a.title;
+          if (a.okLabel !== undefined) act.okLabel = a.okLabel;
+          if (a.cancelLabel !== undefined) act.cancelLabel = a.cancelLabel;
+          if (a.danger) act.danger = true;
+          if (a.responseTarget) act.responseTargetWidgetId = byKey.get(info.key(a.responseTarget));
+          if (a.onYes) act.onYes = toAction(a.onYes);
+          if (a.onNo) act.onNo = toAction(a.onNo);
+          break;
         case "A_SHOW": act.type = "show-widget"; act.targetWidgetId = byKey.get(info.key(a.target)); break;
         case "A_HIDE": act.type = "hide-widget"; act.targetWidgetId = byKey.get(info.key(a.target)); break;
         case "A_TOGGLE": act.type = "toggle-widget"; act.targetWidgetId = byKey.get(info.key(a.target)); break;
@@ -238,9 +252,14 @@ function emit(ast, info, lex, options, diags) {
           break;
         case "A_READ_EXCEL": act.type = "excel-read"; break;
         case "A_WRITE_EXCEL": act.type = "excel-write"; break;
+        case "A_NATIVE_CREATE": act.type = "data-command"; act.command = "fenetre-native-creer"; act.args = [a.title, a.width, a.height]; break;
+        case "A_NATIVE_CLOSE": act.type = "data-command"; act.command = "fenetre-native-fermer"; act.args = []; break;
+        case "A_NATIVE_RESIZE": act.type = "data-command"; act.command = "fenetre-native-redimensionner"; act.args = [a.first, a.second]; break;
+        case "A_NATIVE_MOVE": act.type = "data-command"; act.command = "fenetre-native-deplacer"; act.args = [a.first, a.second]; break;
       }
-      widget.buttonAction = act;
-    }
+      return act;
+    };
+    for (const { widget, action: a } of ctx.pending) widget.buttonAction = toAction(a);
     for (const w of list) {
       if (w.x + w.width > canvas.width || w.y + w.height > canvas.height) {
         diags.push(new Diag("W_OUTSIDE", { name: w.name, iface: iface.name, w: canvas.width, h: canvas.height }, 1, 1, "warning"));
@@ -263,6 +282,7 @@ function emit(ast, info, lex, options, diags) {
     description: app.description,
     author: app.author,
     appVersion: version,
+    window: { ...(app.window ?? { title: null, width: 1024, height: 720, minWidth: 320, minHeight: 280, maxWidth: null, maxHeight: null, resizable: true, maximized: false, frameless: false, fullscreen: false, positionX: null, positionY: null, fixedSize: false }) },
     targets,
     edition: app.edition,
     canvas: first.canvas,
@@ -342,6 +362,8 @@ function analyzeCommands(ast, lex, err, hint, key) {
   }
 }
 
+/** Ajoute le numéro de ligne source à une instruction de l'IR quand `on` est vrai (débogueur ; ignoré à l'exécution). */
+const withLine = (st, ir, on) => (on && ir && Number.isInteger(st?.line) ? { ...ir, line: st.line } : ir);
 function emitCli(ast, lex, options) {
   const app = ast.applications[0];
   const exprIR = (e) => {
@@ -356,7 +378,9 @@ function emitCli(ast, lex, options) {
     }
   };
   const OPS = { CMP_EQ: "eq", CMP_NE: "ne", CMP_LT: "lt", CMP_GT: "gt", CMP_LE: "le", CMP_GE: "ge" };
-  const blockIR = (stmts) => stmts.map((st) => {
+  // Les numéros de ligne ne sont écrits que sur demande (options.debug) : le même programme en fr et en en doit rester identique.
+  const keepLines = options?.debug === true;
+  const blockIR = (stmts) => stmts.map((st) => withLine(st, (() => {
     switch (st.k) {
       case "print": return { k: "print", e: exprIR(st.e) };
       case "error": return { k: "error", e: exprIR(st.e) };
@@ -365,7 +389,7 @@ function emitCli(ast, lex, options) {
       case "if": return { k: "if", cond: st.cond.op ? { op: OPS[st.cond.op], l: exprIR(st.cond.l), r: exprIR(st.cond.r) } : { op: "truthy", l: exprIR(st.cond.l) }, then: blockIR(st.then), else: st.else ? blockIR(st.else) : [] };
       case "repeat": return { k: "repeat", n: exprIR(st.n), body: blockIR(st.body) };
     }
-  });
+  })(), keepLines));
   const version = app.version.split(".").length === 2 ? `${app.version}.0` : app.version;
   return {
     formatVersion: "0.1",
@@ -408,6 +432,12 @@ export function formatDiagnostic(d, lex, file = "main.bk") {
  * @returns {{ ok:boolean, project?:object, diagnostics:Array, language?:string, lexicon:object }}
  */
 export function compile(source, options = {}) {
+  // Le mode procédural est explicite : il ne modifie pas la grammaire déclarative historique.
+  if (options.mode === "procedural" || options.mode === "vba-translated") {
+    const result = compileProcedural(source, options);
+    const diagnostics = result.diagnostics.map(d => ({ ...d, params: {} }));
+    return { ok: result.ok, project: result.ok ? result.program : undefined, procedural: result.ok ? result.program : undefined, dartFlutter: result.ok ? result.backend?.dartFlutter : undefined, diagnostics: result.diagnostics.map(d => ({ ...d, params: {} })), language: "berkios-procedural", ast: result.ast, lexicon: getLexicon(options.language || "fr") };
+  }
   const parsed = parse(source, options);
   const diags = [...parsed.diagnostics];
   const lex = parsed.lexicon;

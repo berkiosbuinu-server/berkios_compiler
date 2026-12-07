@@ -35,6 +35,51 @@ test("chaque langue définit exactement les mêmes mots-clés et les mêmes mess
   }
 });
 
+test("la configuration de fenêtre native est compilée et transmise au projet", () => {
+  const r = build(`langue français
+
+application "Fenêtre test"
+  version 2.1
+  fenêtre
+    titre "Fenêtre personnalisée"
+    largeur 900
+    hauteur 650
+    redimensionnable non
+    maximisée oui
+
+interface Accueil
+  titre "Accueil"
+`);
+  assert.ok(r.ok, JSON.stringify(r.diagnostics));
+  assert.deepEqual(r.project.window, { title: "Fenêtre personnalisée", width: 900, height: 650, minWidth: 320, minHeight: 280, maxWidth: null, maxHeight: null, resizable: false, maximized: true, frameless: false, fullscreen: false, positionX: null, positionY: null, fixedSize: false });
+  const advanced = build(`langue français
+
+application "Avancée"
+  fenêtre
+    largeur 1200
+    hauteur 800
+    largeur minimale 600
+    hauteur minimale 400
+    largeur maximale 1600
+    hauteur maximale 1200
+    sans bordure oui
+    plein écran non
+    position x 100
+    position y 80
+    taille fixe non
+
+interface Accueil
+`);
+  assert.ok(advanced.ok, JSON.stringify(advanced.diagnostics));
+  assert.equal(advanced.project.window.minWidth, 600);
+  assert.equal(advanced.project.window.maxHeight, 1200);
+  assert.equal(advanced.project.window.frameless, true);
+  assert.equal(advanced.project.window.positionX, 100);
+  const defaults = build('langue français\n\napplication "Par défaut"\n\ninterface Accueil\n');
+  assert.ok(defaults.ok, JSON.stringify(defaults.diagnostics));
+  assert.deepEqual(defaults.project.window, { title: null, width: 1024, height: 720, minWidth: 320, minHeight: 280, maxWidth: null, maxHeight: null, resizable: true, maximized: false, frameless: false, fullscreen: false, positionX: null, positionY: null, fixedSize: false });
+});
+
 test("aucune ambiguïté : dans un même contexte, deux mots-clés ne partagent jamais la même forme", () => {
   const contexts = { ...CTX };
   for (const kind of Object.keys(PROPS_BY_KIND)) contexts[`widget:${kind}`] = widgetContext(kind);
@@ -316,4 +361,110 @@ test("les diagnostics publiés conservent leurs paramètres", () => {
   const r = compile('langue français\n\napplication "T"\n  type interface\n\ninterface A\n  bouton b "Ok"\n    quand on clique : ouvrir Inconnue\n');
   assert.equal(r.ok, false);
   assert.equal(r.diagnostics[0].params.name, "Inconnue");
+});
+
+/* ───────── Messages typés : afficher le message information / succès / … / confirmation / saisie ───────── */
+
+const MESSAGES_FR = `langue français
+
+application "Messages"
+
+interface Accueil
+  champ nom "Nom"
+  bouton bta "A"
+    quand on clique : afficher le message "Bonjour"
+  bouton btb "B"
+    quand on clique : afficher le message modal "Bienvenue" titre "Salut"
+  bouton btc "C"
+    quand on clique : afficher le message avertissement modal "Stock bas" bouton "Compris"
+  bouton btd "D"
+    quand on clique : afficher le message confirmation "Supprimer ?" boutons "Supprimer" "Garder" danger
+      oui : afficher le message succès "Fait"
+      non : fermer
+  bouton bte "E"
+    quand on clique : afficher le message saisie "Votre nom ?" dans nom
+`;
+const actionsOf = (r) => Object.fromEntries(r.project.widgets.filter((w) => w.type === "button").map((w) => [w.text, w.buttonAction]));
+
+test("afficher le message : type, affichage modal, titre, boutons, danger et cible de saisie", () => {
+  const r = build(MESSAGES_FR);
+  assert.ok(r.ok, JSON.stringify(r.diagnostics));
+  const a = actionsOf(r);
+  assert.deepEqual(a.A, { type: "message", message: "Bonjour" }, "la syntaxe historique est inchangée");
+  assert.deepEqual(a.B, { type: "message", message: "Bienvenue", messageDisplay: "modal", messageTitle: "Salut" });
+  assert.deepEqual(a.C, { type: "message", message: "Stock bas", messageKind: "warning", messageDisplay: "modal", okLabel: "Compris" });
+  assert.deepEqual(a.D, {
+    type: "message", message: "Supprimer ?", messageKind: "confirm", okLabel: "Supprimer", cancelLabel: "Garder", danger: true,
+    onYes: { type: "message", message: "Fait", messageKind: "success" }, onNo: { type: "close-interface" },
+  });
+  assert.equal(a.E.messageKind, "ask");
+  assert.equal(a.E.responseTargetWidgetId, r.project.widgets.find((w) => w.type === "input").id);
+});
+
+test("les messages typés donnent le même projet dans les quatre langues (traduction aller-retour)", () => {
+  const fr = build(MESSAGES_FR);
+  for (const lang of ["en", "es", "sw"]) {
+    const t = translate(MESSAGES_FR, lang);
+    assert.ok(t.ok, `${lang} : ${JSON.stringify(t.diagnostics)}`);
+    const back = build(t.text);
+    assert.ok(back.ok, `${lang} : ${JSON.stringify(back.diagnostics)}`);
+    assert.deepEqual(neutral(back.project).widgets.map((w) => w.buttonAction), neutral(fr.project).widgets.map((w) => w.buttonAction), lang);
+  }
+  const en = translate(MESSAGES_FR, "en").text;
+  assert.match(en, /show message confirmation "Supprimer \?" buttons "Supprimer" "Garder" danger\n\s+yes : show message success "Fait"\n\s+no : close/);
+});
+
+test("messages typés : erreurs claires (type en double, bandeau + confirmation, oui/non sans question, dans sans saisie, question imbriquée)", () => {
+  const wrap = (body) => `langue français\n\napplication "M"\n\ninterface I\n  bouton a "A"\n${body}\n`;
+  const code = (body) => codes(build(wrap(body)));
+  assert.ok(code('    quand on clique : afficher le message erreur succès "x"').includes("E_MESSAGE_TWICE"));
+  assert.ok(code('    quand on clique : afficher le message confirmation bandeau "x"').includes("E_MESSAGE_BANNER"));
+  assert.ok(code('    quand on clique : afficher le message erreur "x"\n      oui : fermer').includes("E_MESSAGE_BRANCH"));
+  assert.ok(code('    quand on clique : afficher le message confirmation "x" dans nom').includes("E_MESSAGE_INTO"));
+  assert.ok(code('    quand on clique : afficher le message confirmation "x"\n      oui : afficher le message confirmation "y"').includes("E_MESSAGE_NESTED"));
+  assert.ok(code('    quand on clique : afficher le message confirmation "x"\n      oui : fermer\n      oui : fermer').includes("E_PROP_TWICE"));
+  assert.ok(code('    quand on clique : fermer\n      oui : fermer').includes("E_NO_CHILDREN_ALLOWED"));
+  assert.ok(build(wrap('    quand on clique : afficher le message confirmation')).diagnostics.some((d) => d.code === "E_EXPECT_STRING"));
+});
+
+test("messages typés : la forme sur deux lignes (quand on clique : puis l'action indentée) accepte aussi oui / non", () => {
+  const r = build(`langue français\n\napplication "M"\n\ninterface I\n  bouton a "A"\n    quand on clique :\n      afficher le message confirmation "Sûr ?"\n        oui : fermer\n`);
+  assert.ok(r.ok, JSON.stringify(r.diagnostics));
+  assert.deepEqual(r.project.widgets[0].buttonAction.onYes, { type: "close-interface" });
+});
+
+test("les exemples messages.fr.bk et messages.en.bk compilent sans avertissement et donnent le même projet", () => {
+  const fr = build(example("messages.fr.bk")), en = build(example("messages.en.bk"));
+  assert.ok(fr.ok && en.ok);
+  assert.deepEqual(fr.diagnostics, []);
+  assert.deepEqual(en.diagnostics, []);
+  assert.deepEqual(neutral(fr.project), neutral(en.project));
+});
+
+
+test("les actions BERKIOS peuvent créer, fermer, redimensionner et déplacer des fenêtres natives", () => {
+  const src = `langue français
+
+application "Fenêtres natives"
+  type interface
+
+interface Accueil
+  bouton creer "Créer"
+    quand on clique : créer une fenêtre native "Outils" 900 sur 650
+  bouton fermer "Fermer"
+    quand on clique : fermer la fenêtre native
+  bouton taille "Taille"
+    quand on clique : redimensionner la fenêtre native 800 sur 600
+  bouton deplacer "Déplacer"
+    quand on clique : déplacer la fenêtre native 120 sur 80
+`;
+  const result = build(src);
+  assert.equal(result.ok, true, JSON.stringify(result.diagnostics));
+  const widgets = neutral(result.project).widgets;
+  assert.deepEqual(widgets.map((w) => w.buttonAction), [
+    {type:"data-command",command:"fenetre-native-creer",args:["Outils",900,650]},
+    {type:"data-command",command:"fenetre-native-fermer",args:[]},
+    {type:"data-command",command:"fenetre-native-redimensionner",args:[800,600]},
+    {type:"data-command",command:"fenetre-native-deplacer",args:[120,80]},
+  ]);
 });

@@ -12,6 +12,8 @@ export const MESSAGES = {
     empty: "Aucune donnée.", resetData: "Réinitialiser les données", unsupported: "Action non prise en charge dans l'aperçu navigateur : {type}.",
     excel: "Cette action nécessite Microsoft Excel : elle n'est pas disponible dans le navigateur.", apiError: "Échec de la requête : {error}",
     apiLoading: "Chargement…", close: "Fermer", unknownWidget: "Composant « {type} » : aperçu non disponible",
+    ok: "OK", yes: "Oui", no: "Non", validate: "Valider", cancel: "Annuler", answer: "Votre réponse",
+    titles: { info: "Information", success: "Succès", warning: "Avertissement", error: "Erreur", confirm: "Confirmation", ask: "Saisie" },
   },
   en: {
     required: "This field is required.", number: "Enter a number.", integer: "Enter a whole number.",
@@ -20,6 +22,8 @@ export const MESSAGES = {
     empty: "No data.", resetData: "Reset data", unsupported: "Action not supported in the browser preview: {type}.",
     excel: "This action needs Microsoft Excel: it is not available in the browser.", apiError: "Request failed: {error}",
     apiLoading: "Loading…", close: "Close", unknownWidget: "Component “{type}”: preview not available",
+    ok: "OK", yes: "Yes", no: "No", validate: "Confirm", cancel: "Cancel", answer: "Your answer",
+    titles: { info: "Information", success: "Success", warning: "Warning", error: "Error", confirm: "Confirmation", ask: "Input" },
   },
   es: {
     required: "Este campo es obligatorio.", number: "Introduzca un número.", integer: "Introduzca un número entero.",
@@ -28,6 +32,8 @@ export const MESSAGES = {
     empty: "Sin datos.", resetData: "Restablecer datos", unsupported: "Acción no compatible con la vista previa del navegador: {type}.",
     excel: "Esta acción requiere Microsoft Excel: no está disponible en el navegador.", apiError: "Falló la solicitud: {error}",
     apiLoading: "Cargando…", close: "Cerrar", unknownWidget: "Componente «{type}»: vista previa no disponible",
+    ok: "Aceptar", yes: "Sí", no: "No", validate: "Validar", cancel: "Cancelar", answer: "Su respuesta",
+    titles: { info: "Información", success: "Éxito", warning: "Advertencia", error: "Error", confirm: "Confirmación", ask: "Entrada" },
   },
 };
 export const messagesFor = (lang) => MESSAGES[lang] ?? MESSAGES.en;

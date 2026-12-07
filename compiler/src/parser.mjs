@@ -17,7 +17,8 @@ export const PROPS_BY_KIND = {
 };
 export const CTX = {
   top: ["LANGUAGE", "APPLICATION", "MODEL", "INTERFACE", "RULE", "COMMAND"],
-  app: ["VERSION", "APP_TYPE", "AUTHOR", "DESCRIPTION", "PLATFORMS", "EDITION"],
+  app: ["VERSION", "APP_TYPE", "AUTHOR", "DESCRIPTION", "PLATFORMS", "EDITION", "WINDOW"],
+  window: ["TITLE", "WIDTH", "HEIGHT", "MIN_WIDTH", "MIN_HEIGHT", "MAX_WIDTH", "MAX_HEIGHT", "RESIZABLE", "MAXIMIZED", "FRAMELESS", "FULLSCREEN", "POSITION_X", "POSITION_Y", "FIXED_SIZE"],
   appType: ["TYPE_INTERFACE", "TYPE_EXCEL", "TYPE_COMMAND"],
   fieldType: ["T_TEXT", "T_INT", "T_DECIMAL", "T_AMOUNT", "T_DATE", "T_BOOL"],
   constraint: ["C_UNIQUE", "C_REQUIRED", "C_MIN", "C_MAX"],
@@ -34,7 +35,13 @@ export const CTX = {
   stmt: ["S_PRINT", "S_ERROR", "S_EXIT", "S_SET", "S_IF", "S_ELSE", "S_REPEAT"],
   cmp: ["CMP_EQ", "CMP_NE", "CMP_LT", "CMP_GT", "CMP_LE", "CMP_GE"],
   bool: ["V_TRUE", "V_FALSE"],
-  action: ["A_OPEN", "A_CLOSE", "A_MESSAGE", "A_SHOW", "A_HIDE", "A_TOGGLE", "A_SUBMIT", "A_RESET", "A_REQUEST", "A_READ_EXCEL", "A_WRITE_EXCEL"],
+  /** Début d'un message : type (information, succès, avertissement, erreur, confirmation, saisie) et affichage (modal, bandeau), dans n'importe quel ordre. */
+  messageHead: ["M_INFO", "M_SUCCESS", "M_WARNING", "M_ERROR", "M_CONFIRM", "M_ASK", "M_MODAL", "M_BANNER"],
+  /** Après le texte du message : titre, boutons, danger, cible de la saisie. */
+  messageTail: ["TITLE", "B_BUTTONS", "B_DANGER", "M_INTO"],
+  /** Lignes indentées sous une confirmation ou une saisie. */
+  messageBranch: ["B_YES", "B_NO"],
+  action: ["A_OPEN", "A_CLOSE", "A_MESSAGE", "A_SHOW", "A_HIDE", "A_TOGGLE", "A_SUBMIT", "A_RESET", "A_REQUEST", "A_READ_EXCEL", "A_WRITE_EXCEL", "A_NATIVE_CREATE", "A_NATIVE_CLOSE", "A_NATIVE_RESIZE", "A_NATIVE_MOVE"],
 };
 export const widgetContext = (kind) => [...PROPS_BY_KIND[kind], ...(kind === "panel" ? KIND_IDS : [])];
 
@@ -188,15 +195,25 @@ function makeParser(lex, diags) {
   };
 
   /* ── actions ── */
-  function parseAction(node, toks, i) {
+  /** `inBranch` : action placée sous « oui » / « non » (pas de lignes indentées, pas de nouvelle question). */
+  function parseAction(node, toks, i, inBranch = false) {
     const m = lex.match(toks, i, CTX.action);
     if (!m) throw unknown(node, toks, i, CTX.action);
     const a = { type: m.id, line: node.line };
+    if (m.id !== "A_MESSAGE") { if (node.children.length) throw err("E_NO_CHILDREN_ALLOWED", {}, node.children[0]); }
     switch (m.id) {
       case "A_OPEN": case "A_SHOW": case "A_HIDE": case "A_TOGGLE":
         a.target = valueName(node, toks, m.end); break;
-      case "A_MESSAGE":
-        a.message = valueString(node, toks, m.end); break;
+      case "A_NATIVE_CREATE": {
+        const title = readString(node, toks, m.end);
+        const [width, height] = valueNumbers(node, toks, title.end, 2);
+        a.title = title.value; a.width = width; a.height = height; break;
+      }
+      case "A_NATIVE_RESIZE": case "A_NATIVE_MOVE": {
+        const [x, y] = valueNumbers(node, toks, m.end, 2);
+        a.first = x; a.second = y; break;
+      }
+      case "A_MESSAGE": parseMessage(node, toks, m.end, a, inBranch); break;
       case "A_REQUEST": {
         const mt = toks[m.end];
         if (!mt || mt.type !== "word" || !METHODS.includes(mt.value.toUpperCase())) throw err("E_EXPECT_VALUE", { values: METHODS.join(", ") }, mt ?? node);
@@ -213,6 +230,57 @@ function makeParser(lex, diags) {
       default: expectEnd(toks, m.end);
     }
     return a;
+  }
+
+  /**
+   * message [type] [modal|bandeau] "texte" [titre "…"] [boutons "OK" ["Annuler"]] [danger] [dans composant]
+   * + lignes « oui : action » / « non : action » sous une confirmation ou une saisie.
+   */
+  function parseMessage(node, toks, start, a, inBranch) {
+    let i = start, kind = null, display = null;
+    for (let h = lex.match(toks, i, CTX.messageHead); h; h = lex.match(toks, i, CTX.messageHead)) {
+      const isDisplay = h.id === "M_MODAL" || h.id === "M_BANNER";
+      if (isDisplay ? display : kind) throw err("E_MESSAGE_TWICE", { word: h.raw }, toks[i]);
+      if (isDisplay) display = h.id; else kind = h.id;
+      i = h.end;
+    }
+    const text = readString(node, toks, i);
+    a.message = text.value; i = text.end;
+    const interactive = kind === "M_CONFIRM" || kind === "M_ASK";
+    if (kind) a.messageKind = kind;
+    if (display) a.messageDisplay = display === "M_MODAL" ? "modal" : "toast";
+    if (interactive && display === "M_BANNER") throw err("E_MESSAGE_BANNER", { word: lex.word("M_BANNER") }, node);
+    if (interactive && inBranch) throw err("E_MESSAGE_NESTED", {}, node);
+    const seen = new Set();
+    while (i < toks.length) {
+      const o = lex.match(toks, i, CTX.messageTail);
+      if (!o) throw err("E_EXTRA", { text: joinName(toks.slice(i)) }, toks[i]);
+      if (seen.has(o.id)) throw err("E_PROP_TWICE", { word: o.raw }, toks[i]);
+      seen.add(o.id); i = o.end;
+      switch (o.id) {
+        case "TITLE": { const r = readString(node, toks, i); a.title = r.value; i = r.end; break; }
+        case "B_BUTTONS": {
+          const ok = readString(node, toks, i); a.okLabel = ok.value; i = ok.end;
+          if (toks[i]?.type === "string") { a.cancelLabel = toks[i].value; i++; }
+          break;
+        }
+        case "B_DANGER": a.danger = true; break;
+        case "M_INTO": {
+          if (kind !== "M_ASK") throw err("E_MESSAGE_INTO", { word: o.raw }, toks[i - 1]);
+          const r = readName(node, toks, skipColon(toks, i)); a.responseTarget = r.value; i = r.end; break;
+        }
+      }
+    }
+    if (!node.children.length) return;
+    if (!interactive) throw err("E_MESSAGE_BRANCH", {}, node.children[0]);
+    each(node, (child) => {
+      const ct = child.tokens;
+      const b = lex.match(ct, 0, CTX.messageBranch);
+      if (!b) throw unknown(child, ct, 0, CTX.messageBranch);
+      const key = b.id === "B_YES" ? "onYes" : "onNo";
+      if (a[key]) throw err("E_PROP_TWICE", { word: b.raw }, child);
+      a[key] = parseAction(child, ct, skipColon(ct, b.end), true);
+    });
   }
 
   /* ── composants ── */
@@ -270,12 +338,10 @@ function makeParser(lex, diags) {
         }
         case "ON_CLICK": {
           const k = skipColon(ct, i);
-          if (k < ct.length) { noChildren(child); w.onClick = parseAction(child, ct, k); }
+          if (k < ct.length) w.onClick = parseAction(child, ct, k);
           else {
             if (child.children.length !== 1) throw err("E_ONE_ACTION", {}, child);
-            const actionNode = child.children[0];
-            if (actionNode.children.length) throw err("E_NO_CHILDREN_ALLOWED", {}, actionNode.children[0]);
-            w.onClick = parseAction(actionNode, actionNode.tokens, 0);
+            w.onClick = parseAction(child.children[0], child.children[0].tokens, 0);
           }
           break;
         }
@@ -288,7 +354,7 @@ function makeParser(lex, diags) {
   function parseApplication(node) {
     const toks = node.tokens;
     const m = lex.match(toks, 0, ["APPLICATION"]);
-    const app = { name: "", version: "1.0", appType: "TYPE_INTERFACE", author: "", description: "", platforms: null, edition: "pro", line: node.line };
+    const app = { name: "", version: "1.0", appType: "TYPE_INTERFACE", author: "", description: "", platforms: null, edition: "pro", window: { title: null, width: 1024, height: 720, minWidth: 320, minHeight: 280, maxWidth: null, maxHeight: null, resizable: true, maximized: false, frameless: false, fullscreen: false, positionX: null, positionY: null, fixedSize: false }, line: node.line };
     const i = m.end;
     app.name = toks[i]?.type === "string" ? (expectEnd(toks, i + 1), toks[i].value) : valueName(node, toks, i);
     const seen = new Set();
@@ -298,8 +364,40 @@ function makeParser(lex, diags) {
       if (!pm) throw unknown(child, ct, 0, CTX.app);
       if (seen.has(pm.id)) throw err("E_PROP_TWICE", { word: pm.raw }, child);
       seen.add(pm.id);
-      noChildren(child);
       const k = skipColon(ct, pm.end);
+      if (pm.id === "WINDOW") {
+        if (k !== ct.length) throw err("E_EXPECT_END", {}, ct[k] ?? child);
+        const windowSeen = new Set();
+        each(child, (prop) => {
+          const pt = prop.tokens;
+          const wm = lex.match(pt, 0, CTX.window);
+          if (!wm) throw unknown(prop, pt, 0, CTX.window);
+          if (windowSeen.has(wm.id)) throw err("E_PROP_TWICE", { word: wm.raw }, prop);
+          windowSeen.add(wm.id);
+          noChildren(prop);
+          const at = skipColon(pt, wm.end);
+          if (wm.id === "TITLE") { app.window.title = valueString(prop, pt, wm.end); return; }
+          if (["WIDTH", "HEIGHT", "MIN_WIDTH", "MIN_HEIGHT", "MAX_WIDTH", "MAX_HEIGHT", "POSITION_X", "POSITION_Y"].includes(wm.id)) {
+            const value = pt[at];
+            if (!value || value.type !== "number" || !/^-?\d+(?:\.\d+)?$/.test(value.value)) throw err("E_EXPECT_VALUE", { values: "un nombre" }, value ?? prop);
+            expectEnd(pt, at + 1);
+            const n = Number(value.value);
+            const dim = ["WIDTH", "HEIGHT", "MIN_WIDTH", "MIN_HEIGHT", "MAX_WIDTH", "MAX_HEIGHT"].includes(wm.id);
+            if (dim && (n < 200 || n > 7680)) throw err("E_EXPECT_VALUE", { values: "une dimension entre 200 et 7680" }, value);
+            if (!dim && (n < -32768 || n > 32768)) throw err("E_EXPECT_VALUE", { values: "une position entre -32768 et 32768" }, value);
+            const keys = { WIDTH: "width", HEIGHT: "height", MIN_WIDTH: "minWidth", MIN_HEIGHT: "minHeight", MAX_WIDTH: "maxWidth", MAX_HEIGHT: "maxHeight", POSITION_X: "positionX", POSITION_Y: "positionY" };
+            app.window[keys[wm.id]] = n;
+            return;
+          }
+          const boolMatch = lex.match(pt, at, ["V_TRUE", "V_FALSE"]);
+          if (!boolMatch) throw err("E_EXPECT_VALUE", { values: "oui ou non" }, pt[at] ?? prop);
+          expectEnd(pt, boolMatch.end);
+          const keys = { RESIZABLE: "resizable", MAXIMIZED: "maximized", FRAMELESS: "frameless", FULLSCREEN: "fullscreen", FIXED_SIZE: "fixedSize" };
+          app.window[keys[wm.id]] = boolMatch.id === "V_TRUE";
+        });
+        return;
+      }
+      noChildren(child);
       switch (pm.id) {
         case "VERSION": {
           const t = ct[k];

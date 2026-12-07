@@ -1,0 +1,8 @@
+langue français
+application "Calculs asynchrones BERKIOS"
+type commande
+
+concurrence native
+  soit calcul = async-executer("somme", [[10, 20, 30]])
+  soit resultat = await-resultat(calcul.taskId, 5000)
+  afficher resultat.value

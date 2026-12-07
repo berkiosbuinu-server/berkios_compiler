@@ -1,6 +1,6 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { readFileSync, writeFileSync, mkdtempSync, rmSync, existsSync } from "node:fs";
+import { readFileSync, writeFileSync, mkdtempSync, rmSync, existsSync, mkdirSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { spawnSync } from "node:child_process";
@@ -260,4 +260,192 @@ test("CLI : « lancer » transmet --aide et les options à l'application ; compi
     assert.equal(cli(["lancer", ui], home).code, 1);
     assert.equal(cli(["exporter", ui], home).code, 1);
   } finally { rmSync(home, { recursive: true, force: true }); rmSync(work, { recursive: true, force: true }); }
+});
+
+
+test("CLI : construire/build produit un artefact dans dist/ avec les alias des deux langues", () => {
+  const home = mkdtempSync(join(tmpdir(), "bk-home-"));
+  const work = mkdtempSync(join(tmpdir(), "bk-build-"));
+  const previousCwd = process.cwd();
+  try {
+    process.chdir(work);
+    const frFile = join(work, "outil-fr.bk");
+    cli(["--lg", "--fr"], home);
+    assert.equal(cli(["nouveau", frFile, "--type", "commande"], home).code, 0);
+    const frBuild = cli(["construire", frFile], home);
+    assert.equal(frBuild.code, 0, frBuild.err);
+    const frOut = join(work, "dist", "outil-fr.berkios-cli.json");
+    assert.ok(existsSync(frOut));
+    assert.equal(JSON.parse(readFileSync(frOut, "utf8")).kind, "cli");
+
+    cli(["-m", "--lg", "--en"], home);
+    const enFile = join(work, "tool-en.bk");
+    assert.equal(cli(["new", enFile, "--type", "command"], home).code, 0);
+    const enBuild = cli(["build", enFile], home);
+    assert.equal(enBuild.code, 0, enBuild.err);
+    const enOut = join(work, "dist", "tool-en.berkios-cli.json");
+    assert.ok(existsSync(enOut));
+    assert.equal(JSON.parse(readFileSync(enOut, "utf8")).kind, "cli");
+
+    const custom = join(work, "custom", "artifact.json");
+    assert.equal(cli(["build", enFile, "-o", custom], home).code, 0);
+    assert.ok(existsSync(custom));
+  } finally { process.chdir(previousCwd); rmSync(home, { recursive: true, force: true }); rmSync(work, { recursive: true, force: true }); }
+});
+
+
+test("CLI : build de projet depuis un manifeste copie les ressources et écrit le manifeste de build", () => {
+  const home = mkdtempSync(join(tmpdir(), "bk-home-"));
+  const work = mkdtempSync(join(tmpdir(), "bk-project-"));
+  const previousCwd = process.cwd();
+  try {
+    process.chdir(work);
+    cli(["--lg", "--fr"], home);
+    const project = join(work, "demo");
+    const src = join(project, "src");
+    const assets = join(project, "assets");
+    const out = join(work, "output");
+    mkdirSync(src, { recursive: true });
+    mkdirSync(assets, { recursive: true });
+    writeFileSync(join(src, "main.bk"), OUTILS, "utf8");
+    writeFileSync(join(assets, "logo.txt"), "ressource", "utf8");
+    writeFileSync(join(project, "berkios.project.json"), JSON.stringify({
+      name: "demo", version: "1.2.0", entry: "src/main.bk", language: "fr",
+      resources: ["assets"], targets: ["json"],
+    }, null, 2));
+    const built = cli(["construire", project], home);
+    assert.equal(built.code, 0, built.err);
+    const output = join(work, "dist", "demo");
+    assert.equal(JSON.parse(readFileSync(join(output, "demo.berkios-cli.json"), "utf8")).kind, "cli");
+    assert.equal(readFileSync(join(output, "resources", "assets", "logo.txt"), "utf8"), "ressource");
+    const info = JSON.parse(readFileSync(join(output, "build-manifest.json"), "utf8"));
+    assert.deepEqual(info.resources, ["assets"]);
+    assert.equal(info.version, "1.2.0");
+    const custom = join(work, "custom-output");
+    assert.equal(cli(["build", join(project, "berkios.project.json"), "-o", custom], home).code, 0);
+    assert.ok(existsSync(join(custom, "build-manifest.json")));
+  } finally { process.chdir(previousCwd); rmSync(home, { recursive: true, force: true }); rmSync(work, { recursive: true, force: true }); }
+});
+
+
+test("CLI : le build résout les imports déclarés, compile les modules et les embarque dans l’artefact", () => {
+  const home = mkdtempSync(join(tmpdir(), "bk-home-"));
+  const work = mkdtempSync(join(tmpdir(), "bk-imports-"));
+  const previousCwd = process.cwd();
+  try {
+    process.chdir(work); cli(["--lg", "--fr"], home);
+    const project = join(work, "demo"), lib = join(project, "libs", "alpha");
+    mkdirSync(join(project, "src"), { recursive: true }); mkdirSync(lib, { recursive: true });
+    writeFileSync(join(project, "src", "main.bk"), `importer alpha\n\n${OUTILS}`, "utf8");
+    writeFileSync(join(lib, "berkios.library.json"), JSON.stringify({ name: "alpha", version: "1.2.0", entry: "index.bk", exports: ["saluer", "calculer"] }), "utf8");
+    writeFileSync(join(lib, "index.bk"), OUTILS, "utf8");
+    writeFileSync(join(project, "berkios.project.json"), JSON.stringify({ name: "demo", entry: "src/main.bk", language: "fr", dependencies: { alpha: { path: "libs/alpha", version: "1.2.0" } } }), "utf8");
+    const result = cli(["build", project], home);
+    assert.equal(result.code, 0, result.err);
+    const out = join(work, "dist", "demo");
+    const artifact = JSON.parse(readFileSync(join(out, "demo.berkios-cli.json"), "utf8"));
+    assert.equal(artifact.modules.length, 1);
+    assert.equal(artifact.modules[0].name, "alpha");
+    assert.equal(artifact.modules[0].artifact.kind, "cli");
+    assert.deepEqual(artifact.modules[0].exports, ["saluer", "calculer"]);
+    assert.deepEqual(artifact.modules[0].exportKinds, { saluer: "command", calculer: "command" });
+    assert.deepEqual(artifact.linkage.symbols, [{ name: "calculer", module: "alpha", kind: "command" }, { name: "saluer", module: "alpha", kind: "command" }]);
+    const buildInfo = JSON.parse(readFileSync(join(out, "build-manifest.json"), "utf8"));
+    assert.deepEqual(buildInfo.imports, ["alpha"]);
+    assert.equal(buildInfo.modules[0].version, "1.2.0");
+    assert.deepEqual(buildInfo.linkage.modules[0].exports, ["saluer", "calculer"]);
+    assert.deepEqual(buildInfo.modules[0].exportKinds, { saluer: "command", calculer: "command" });
+
+    const libraryManifest = join(lib, "berkios.library.json");
+    writeFileSync(libraryManifest, JSON.stringify({ name: "alpha", version: "1.2.0", entry: "index.bk", exports: ["fantome"] }), "utf8");
+    const unresolvedSymbol = cli(["build", project], home);
+    assert.equal(unresolvedSymbol.code, 1);
+    assert.match(unresolvedSymbol.err, /Export « fantome » introuvable/);
+
+    writeFileSync(libraryManifest, JSON.stringify({ name: "alpha", version: "1.2.0", entry: "index.bk", exports: ["saluer", "calculer"] }), "utf8");
+    writeFileSync(join(project, "src", "main.bk"), `importer absent\n\n${OUTILS}`, "utf8");
+    const missing = cli(["build", project], home);
+    assert.equal(missing.code, 1);
+    assert.match(missing.err, /Import « absent » non résolu/);
+  } finally { process.chdir(previousCwd); rmSync(home, { recursive: true, force: true }); rmSync(work, { recursive: true, force: true }); }
+});
+
+test("CLI : le build refuse un contrat d’exports invalide ou contenant des doublons", () => {
+  const home = mkdtempSync(join(tmpdir(), "bk-home-"));
+  const work = mkdtempSync(join(tmpdir(), "bk-exports-"));
+  const previousCwd = process.cwd();
+  try {
+    process.chdir(work); cli(["--lg", "--fr"], home);
+    const project = join(work, "demo"), lib = join(project, "libs", "alpha");
+    mkdirSync(join(project, "src"), { recursive: true }); mkdirSync(lib, { recursive: true });
+    writeFileSync(join(project, "src", "main.bk"), `importer alpha\n\n${OUTILS}`, "utf8");
+    writeFileSync(join(lib, "index.bk"), OUTILS, "utf8");
+    writeFileSync(join(project, "berkios.project.json"), JSON.stringify({ name: "demo", entry: "src/main.bk", language: "fr", dependencies: { alpha: { path: "libs/alpha", version: "1.2.0" } } }), "utf8");
+    const manifest = join(lib, "berkios.library.json");
+    writeFileSync(manifest, JSON.stringify({ name: "alpha", version: "1.2.0", entry: "index.bk", exports: ["saluer", "saluer"] }), "utf8");
+    const duplicate = cli(["build", project], home);
+    assert.equal(duplicate.code, 1);
+    assert.match(duplicate.err, /Exports dupliqués/);
+    writeFileSync(manifest, JSON.stringify({ name: "alpha", version: "1.2.0", entry: "index.bk", exports: ["saluer;process.exit()"] }), "utf8");
+    const invalid = cli(["build", project], home);
+    assert.equal(invalid.code, 1);
+    assert.match(invalid.err, /Exports invalides/);
+  } finally { process.chdir(previousCwd); rmSync(home, { recursive: true, force: true }); rmSync(work, { recursive: true, force: true }); }
+});
+
+test("CLI : le build résout les dépendances locales transitives et produit un lockfile reproductible", () => {
+  const home = mkdtempSync(join(tmpdir(), "bk-home-"));
+  const work = mkdtempSync(join(tmpdir(), "bk-deps-"));
+  const previousCwd = process.cwd();
+  try {
+    process.chdir(work);
+    cli(["--lg", "--fr"], home);
+    const project = join(work, "demo");
+    const src = join(project, "src");
+    const libA = join(project, "libs", "alpha");
+    const libB = join(project, "libs", "beta");
+    mkdirSync(src, { recursive: true }); mkdirSync(libA, { recursive: true }); mkdirSync(libB, { recursive: true });
+    writeFileSync(join(src, "main.bk"), OUTILS, "utf8");
+    writeFileSync(join(libA, "berkios.library.json"), JSON.stringify({ name: "alpha", version: "1.2.0", dependencies: { beta: { path: "../beta", version: "2.0.0" } } }), "utf8");
+    writeFileSync(join(libA, "index.bk"), "# bibliothèque alpha\n", "utf8");
+    writeFileSync(join(libB, "berkios.library.json"), JSON.stringify({ name: "beta", version: "2.0.0" }), "utf8");
+    writeFileSync(join(libB, "index.bk"), "# bibliothèque beta\n", "utf8");
+    writeFileSync(join(project, "berkios.project.json"), JSON.stringify({ name: "demo", entry: "src/main.bk", language: "fr", dependencies: { alpha: { path: "libs/alpha", version: "1.2.0" } } }), "utf8");
+
+    const built = cli(["construire", project], home);
+    assert.equal(built.code, 0, built.err);
+    const out = join(work, "dist", "demo");
+    const lock = JSON.parse(readFileSync(join(project, "berkios.lock.json"), "utf8"));
+    assert.equal(lock.lockfileVersion, 1);
+    assert.deepEqual(Object.keys(lock.dependencies).sort(), ["alpha", "beta"]);
+    assert.match(lock.dependencies.alpha.integrity, /^sha256-/);
+    assert.ok(existsSync(join(out, "dependencies", "alpha-1.2.0", "berkios.library.json")));
+    assert.ok(existsSync(join(out, "dependencies", "beta-2.0.0", "berkios.library.json")));
+    assert.deepEqual(JSON.parse(readFileSync(join(out, "berkios.lock.json"), "utf8")), lock);
+    const buildInfo = JSON.parse(readFileSync(join(out, "build-manifest.json"), "utf8"));
+    assert.equal(buildInfo.dependencies.length, 2);
+
+    const projectManifest = join(project, "berkios.project.json");
+    writeFileSync(projectManifest, JSON.stringify({ name: "demo", entry: "src/main.bk", language: "fr", dependencies: { alpha: { path: "libs/alpha", version: "9.9.9" } } }), "utf8");
+    const mismatch = cli(["build", project], home);
+    assert.equal(mismatch.code, 1);
+    assert.match(mismatch.err, /Conflit de version/);
+  } finally { process.chdir(previousCwd); rmSync(home, { recursive: true, force: true }); rmSync(work, { recursive: true, force: true }); }
+});
+
+test("CLI : le build refuse une dépendance qui sort du dossier projet", () => {
+  const home = mkdtempSync(join(tmpdir(), "bk-home-"));
+  const work = mkdtempSync(join(tmpdir(), "bk-deps-"));
+  const previousCwd = process.cwd();
+  try {
+    process.chdir(work); cli(["--lg", "--fr"], home);
+    const project = join(work, "demo"), outside = join(work, "outside-lib");
+    mkdirSync(project, { recursive: true }); mkdirSync(outside, { recursive: true });
+    writeFileSync(join(project, "main.bk"), OUTILS, "utf8");
+    writeFileSync(join(outside, "berkios.library.json"), JSON.stringify({ name: "outside", version: "1.0.0" }), "utf8");
+    writeFileSync(join(project, "berkios.project.json"), JSON.stringify({ name: "demo", entry: "main.bk", language: "fr", dependencies: { outside: { path: "../outside-lib", version: "1.0.0" } } }), "utf8");
+    const result = cli(["build", project], home);
+    assert.equal(result.code, 1);
+    assert.match(result.err, /hors du dossier projet refusée/);
+  } finally { process.chdir(previousCwd); rmSync(home, { recursive: true, force: true }); rmSync(work, { recursive: true, force: true }); }
 });

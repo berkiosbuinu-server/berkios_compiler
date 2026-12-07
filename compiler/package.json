@@ -1,7 +1,7 @@
 {
   "name": "berkios-code",
-  "version": "0.8.0",
-  "description": "BERKIOS CODE: multilingual declarative application language (.bk), compiler and browser preview; BERKIOS Core (.bks) is a separate evolving typed language.",
+  "version": "0.8.8",
+  "description": "BERKIOS CODE : langage déclaratif multilingue avec CLI, aperçu web et hôte de fenêtres natif Rust multiplateforme.",
   "keywords": [
     "berkios",
     "langage",
@@ -14,17 +14,11 @@
     "multilingual",
     "low-code",
     "cli",
-    "playground",
-    "programming-language",
-    "declarative-language",
-    "domain-specific-language",
-    "developer-tools",
-    "application-development",
-    "berkios-core"
+    "playground"
   ],
   "license": "MIT",
   "author": "Berkios",
-  "homepage": "https://graphic.berkios.online/docs/",
+  "homepage": "https://github.com/berkiosbuinu-server/berkios_compiler#readme",
   "repository": {
     "type": "git",
     "url": "git+https://github.com/berkiosbuinu-server/berkios_compiler.git",
@@ -51,13 +45,16 @@
     "web",
     "examples",
     "README.md",
-    "LICENSE"
+    "LICENSE",
+    "src/system-command-registry.json",
+    "stdlib"
   ],
   "scripts": {
     "test": "node --experimental-strip-types --test \"tests/*.test.mjs\"",
     "berkios": "node bin/berkios.mjs",
     "build:web": "node scripts/build-web-examples.mjs",
-    "prepublishOnly": "node scripts/build-web-examples.mjs && npm test"
+    "prepublishOnly": "node scripts/build-web-examples.mjs && npm run test:publish",
+    "test:publish": "node --test tests/core-language.test.mjs tests/core-oop.test.mjs tests/cli-apps.test.mjs tests/cli-project-commands.test.mjs tests/buinu-stdlib.test.mjs"
   },
   "engines": {
     "node": ">=22.18"

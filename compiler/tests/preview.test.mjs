@@ -36,6 +36,12 @@ test("l'aperçu sert la page, le projet compilé et les fichiers du moteur", () 
   assert.equal(js.status, 200);
   assert.match(js.headers["content-type"], /javascript/);
   assert.equal((await get(server.url + "web/berkios-web.css")).status, 200);
+  // Modules importés par berkios-web.mjs : s’ils manquent, le navigateur affiche une page vide.
+  for (const name of ["preview-client.mjs", "data-store.mjs", "icon-resources.mjs", "system-commands.mjs"]) {
+    const resource = await get(server.url + `web/${name}`);
+    assert.equal(resource.status, 200, `${name} doit être servi`);
+    assert.match(resource.headers["content-type"], /javascript/);
+  }
 }));
 
 test("sécurité : mauvais Host refusé, chemins hors liste refusés, méthodes non GET refusées", () => withServer(async ({ server }) => {

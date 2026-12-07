@@ -2,17 +2,20 @@
 // Aucune dépendance : modules http/fs de Node.js uniquement. Le serveur n'écoute que sur 127.0.0.1.
 import { createServer } from "node:http";
 import { readFileSync, statSync, existsSync } from "node:fs";
-import { basename, resolve } from "node:path";
+import { basename, dirname, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 import { spawn } from "node:child_process";
 import { compile, formatDiagnostic } from "./compile.mjs";
 import { readConfig } from "./config.mjs";
+import { loadProjectModules } from "./project-modules.mjs";
 
 const WEB_DIR = fileURLToPath(new URL("../web/", import.meta.url));
 const WEB_FILES = new Map([
   ["berkios-web.mjs", "text/javascript; charset=utf-8"],
   ["data-store.mjs", "text/javascript; charset=utf-8"],
   ["preview-client.mjs", "text/javascript; charset=utf-8"],
+  ["icon-resources.mjs", "text/javascript; charset=utf-8"],
+  ["system-commands.mjs", "text/javascript; charset=utf-8"],
   ["berkios-web.css", "text/css; charset=utf-8"],
 ]);
 
@@ -65,7 +68,19 @@ export function compileForPreview(file) {
   const format = (d) => formatDiagnostic(d, result.lexicon, name);
   const errors = result.diagnostics.filter((d) => d.severity === "error").map(format);
   const warnings = result.diagnostics.filter((d) => d.severity !== "error").map(format);
-  return { ok: result.ok && !!result.project, isCli: Boolean(result.cli), project: result.project, errors, warnings, language: result.language };
+  let modular = { modules: [], initialScreen: null, coreModules: [], components: [], watchFiles: [] };
+  if (result.ok && result.project) {
+    const manifestFile = resolve(dirname(resolve(file)), "berkios.project.json");
+    if (existsSync(manifestFile)) {
+      try {
+        const manifest = JSON.parse(readFileSync(manifestFile, "utf8"));
+        modular = loadProjectModules(manifest, manifestFile, result.project);
+      } catch (error) {
+        errors.push(`Modules du projet : ${String(error?.message ?? error)}`);
+      }
+    }
+  }
+  return { ok: result.ok && !!result.project && errors.length === 0, isCli: Boolean(result.cli), project: result.project, errors, warnings, language: result.language, modules: modular.modules, initialScreen: modular.initialScreen, coreModules: modular.coreModules, components: modular.components, watchFiles: modular.watchFiles };
 }
 
 export function openBrowser(url) {
@@ -85,7 +100,8 @@ export function openBrowser(url) {
 export function startPreview({ file, port = 0, open = false, onReload = () => {} }) {
   const path = resolve(file);
   let version = 0;
-  let mtime = statSync(path).mtimeMs;
+  let watchFiles = [...new Set([path, ...compileForPreview(path).watchFiles])];
+  let watchStamp = watchFiles.map((f) => { try { return `${f}:${statSync(f).mtimeMs}`; } catch { return `${f}:missing`; } }).join("|");
   const clients = new Set();
   let allowedHosts = new Set();
 
@@ -100,6 +116,7 @@ export function startPreview({ file, port = 0, open = false, onReload = () => {}
     if (req.method !== "GET") return send(405, "text/plain; charset=utf-8", "Method Not Allowed");
     const url = new URL(req.url ?? "/", "http://localhost");
     if (url.pathname === "/") return send(200, "text/html; charset=utf-8", PAGE);
+    if (url.pathname === "/src/module-runtime.mjs") return send(200, "text/javascript; charset=utf-8", readFileSync(new URL("./module-runtime.mjs", import.meta.url)));
     if (url.pathname === "/project.json") {
       try { return send(200, "application/json; charset=utf-8", JSON.stringify({ version, file: basename(path), ...compileForPreview(path) })); }
       catch (e) { return send(200, "application/json; charset=utf-8", JSON.stringify({ version, ok: false, errors: [String(e?.message ?? e)], warnings: [] })); }
@@ -117,10 +134,14 @@ export function startPreview({ file, port = 0, open = false, onReload = () => {}
   });
 
   const timer = setInterval(() => {
-    let m;
-    try { m = statSync(path).mtimeMs; } catch { return; }
-    if (m === mtime) return;
-    mtime = m; version++;
+    const stamp = watchFiles.map((f) => { try { return `${f}:${statSync(f).mtimeMs}`; } catch { return `${f}:missing`; } }).join("|");
+    if (stamp === watchStamp) return;
+    watchStamp = stamp;
+    try {
+      const refreshed = compileForPreview(path);
+      watchFiles = [...new Set([path, ...(refreshed.watchFiles ?? [])])];
+    } catch { /* le prochain chargement affichera le diagnostic */ }
+    version++;
     for (const c of clients) c.write(`data: ${version}\n\n`);
     onReload(version);
   }, 300);

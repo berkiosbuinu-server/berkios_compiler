@@ -8,6 +8,8 @@ const root = fileURLToPath(new URL("../", import.meta.url));
 const LIST = [
   { id: "stock-fr", file: "examples/stock.fr.bk", kind: "bk", title: { fr: "Gestion de stock (interface, français)", en: "Stock management (interface, French)" } },
   { id: "stock-en", file: "examples/stock.en.bk", kind: "bk", title: { fr: "Gestion de stock (interface, anglais)", en: "Stock management (interface, English)" } },
+  { id: "messages-fr", file: "examples/messages.fr.bk", kind: "bk", title: { fr: "Messages typés et fenêtres (français)", en: "Typed messages and dialogs (French)" } },
+  { id: "messages-en", file: "examples/messages.en.bk", kind: "bk", title: { fr: "Messages typés et fenêtres (anglais)", en: "Typed messages and dialogs (English)" } },
   { id: "outils-fr", file: "examples/outils.fr.bk", kind: "bk", title: { fr: "Outils en ligne de commande (français)", en: "Command-line tools (French)" } },
   { id: "greet-en", file: "examples/greet.en.bk", kind: "bk", title: { fr: "Salutations en ligne de commande (anglais)", en: "Command-line greeter (English)" } },
   { id: "core-fr", file: "examples/core/multilingual/complet-fr.bks", kind: "bks", title: { fr: "BERKIOS Core : programme complet (français)", en: "BERKIOS Core: full program (French)" } },
